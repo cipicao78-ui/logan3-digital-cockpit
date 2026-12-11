@@ -141,5 +141,36 @@ jobs:
           </manifest>
           EOF
 
-      - name: Copiere surse Kotlin din repository
-        uses: actions/checkout@
+      - name: Preluare si curatare surse Kotlin
+        run: |
+          git clone --depth 1 https://github.com/cipicao78-ui/logan3-digital-cockpit.git repo_src
+          cp -r repo_src/.github/workflows/app/src/main/java/* app/src/main/java/
+          find app/src/main/java -type f -name "*.kt" -exec sed -i '1{/^Kotlin$/d;}' {} +
+          sed -i '/gravity = Gravity.CENTER/d' app/src/main/java/ro/dacia/logan3/dashboard/MainActivity.kt
+          sed -i 's/private fun connectToVLink()/private suspend fun connectToVLink()/' app/src/main/java/ro/dacia/logan3/dashboard/obd/Obd2BluetoothService.kt
+
+      - name: Configurare JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Configurare Gradle 8.5
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Compilare si semnare APK compatibil Android 14-16
+        run: |
+          gradle assembleRelease --no-daemon
+          keytool -genkeypair -v -keystore release.keystore -alias logan3 -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=Logan3,O=Dacia,C=RO"
+          BUILD_TOOLS=$(ls -d /usr/local/lib/android/sdk/build-tools/* | tail -n 1)
+          $BUILD_TOOLS/zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk app-logan3-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.keystore --ks-key-alias logan3 --ks-pass pass:android123 --key-pass pass:android123 --out Dacia-Logan3-Cockpit.apk app-logan3-aligned.apk
+
+      - name: Incarcare APK gata de instalat
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dacia-Logan3-OBD2-Dashboard-APK
+          path: Dacia-Logan3-Cockpit.apk
+          retention-days: 30
