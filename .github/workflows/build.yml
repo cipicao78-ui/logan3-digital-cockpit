@@ -16,6 +16,11 @@ jobs:
       - name: Checkout cod sursa
         uses: actions/checkout@v4
 
+      - name: Curatare antet fisiere Kotlin
+        working-directory: .github/workflows
+        run: |
+          find . -type f \( -name "*.kts" -o -name "*.kt" \) -exec sed -i '1{/^Kotlin$/d;}' {} +
+
       - name: Configurare JDK 17
         uses: actions/setup-java@v4
         with:
